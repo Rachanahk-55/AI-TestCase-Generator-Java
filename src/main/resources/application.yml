@@ -1,0 +1,24 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: AI-TestCase-Generator-Java
+  thymeleaf:
+    cache: false
+
+gemini:
+  api:
+    # Read from environment variables only. Never hardcode real API keys here.
+    key: ${GEMINI_API_KEY:${GOOGLE_API_KEY:}}
+    model: ${GEMINI_MODEL:gemini-3.8-flash}
+    temperature: ${GEMINI_TEMPERATURE:0.2}
+    max-output-tokens: ${GEMINI_MAX_OUTPUT_TOKENS:8192}
+    max-repair-attempts: ${GEMINI_MAX_REPAIR_ATTEMPTS:1}
+
+logging:
+  level:
+    root: INFO
+    com.aitestgen: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

@@ -1,0 +1,19 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<suite name="AI-TestCase-Generator-Java TestNG Suite" verbose="1">
+
+    <test name="Unit Tests - Validator, Agent, and Excel Export">
+        <classes>
+            <class name="com.aitestgen.validator.TestCaseOutputValidatorTest"/>
+            <class name="com.aitestgen.agent.TestCaseGeneratorAgentTest"/>
+            <class name="com.aitestgen.service.ExcelExportServiceTest"/>
+        </classes>
+    </test>
+
+    <test name="Spring Boot Integration &amp; Controller Tests">
+        <classes>
+            <class name="com.aitestgen.AiTestCaseGeneratorApplicationTests"/>
+            <class name="com.aitestgen.controller.TestCaseApiControllerTest"/>
+        </classes>
+    </test>
+
+</suite>

@@ -1,0 +1,97 @@
+:root {
+    --navy-primary: #102a43;
+    --navy-accent: #1d4e89;
+    --requirements-bg: #1b4965;
+    --assumptions-bg: #ffe599;
+}
+
+.bg-navy {
+    background-color: var(--navy-primary);
+}
+
+.brand-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #3b82f6, #10b981);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+}
+
+.bg-requirements {
+    background-color: var(--requirements-bg);
+}
+
+.bg-assumptions {
+    background-color: var(--assumptions-bg);
+}
+
+.metric-card {
+    transition: transform 0.15s ease;
+}
+
+.metric-card:hover {
+    transform: translateY(-2px);
+}
+
+.test-cases-table {
+    font-size: 0.88rem;
+}
+
+.test-cases-table td {
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.steps-list {
+    padding-left: 1.2rem;
+    margin-bottom: 0;
+}
+
+.steps-list li {
+    margin-bottom: 0.25rem;
+}
+
+.badge-type-POSITIVE {
+    background-color: #d1e7dd;
+    color: #0f5132;
+}
+
+.badge-type-NEGATIVE {
+    background-color: #f8d7da;
+    color: #842029;
+}
+
+.badge-type-BOUNDARY_VALUE {
+    background-color: #fff3cd;
+    color: #664d03;
+}
+
+.badge-type-FUNCTIONAL {
+    background-color: #cff4fc;
+    color: #055160;
+}
+
+.badge-type-SECURITY {
+    background-color: #e2d9f3;
+    color: #3d1c74;
+}
+
+.badge-priority-HIGH {
+    background-color: #dc3545;
+    color: #fff;
+}
+
+.badge-priority-MEDIUM {
+    background-color: #fd7e14;
+    color: #fff;
+}
+
+.badge-priority-LOW {
+    background-color: #198754;
+    color: #fff;
+}

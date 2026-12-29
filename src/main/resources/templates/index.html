@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI-TestCase-Generator-Java | QA Automation Architect Agent</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet"
+          integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH"
+          crossorigin="anonymous">
+    <link rel="stylesheet" th:href="@{/css/styles.css}">
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-expand-lg navbar-dark bg-navy shadow-sm">
+    <div class="container-fluid px-4">
+        <span class="navbar-brand fw-semibold d-flex align-items-center gap-2">
+            <span class="brand-pill">AI</span>
+            <span>AI-TestCase-Generator-Java</span>
+        </span>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+            <span class="badge bg-secondary-subtle text-dark border"
+                  th:text="'Model: ' + ${geminiModel}">Model: gemini-3.8-flash</span>
+            <span th:if="${geminiConfigured}"
+                  class="badge text-bg-success">Gemini API Ready</span>
+            <span th:unless="${geminiConfigured}"
+                  class="badge text-bg-warning">GEMINI_API_KEY Not Set</span>
+        </div>
+    </div>
+</nav>
+
+<main class="container-fluid px-4 py-4">
+
+    <div th:unless="${geminiConfigured}" class="alert alert-warning d-flex align-items-center justify-content-between" role="alert">
+        <div>
+            <strong>Gemini API Key Required:</strong>
+            Set the <code>GEMINI_API_KEY</code> environment variable and restart Spring Boot before generating test cases.
+            See <code>README.md</code> for setup commands.
+        </div>
+    </div>
+
+    <!-- Requirement Input Panel -->
+    <section class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div>
+                <h1 class="h5 mb-0 fw-semibold">Software Requirements &amp; User Story Input</h1>
+                <small class="text-muted">
+                    Enter requirements below. The AI agent will separate explicit requirements from assumptions,
+                    flag missing acceptance criteria, and generate validated test cases.
+                </small>
+            </div>
+            <div class="btn-group btn-group-sm" role="group" aria-label="Sample requirements">
+                <button type="button" class="btn btn-outline-secondary sample-btn" data-sample="login">
+                    Sample: User Login &amp; Lockout
+                </button>
+                <button type="button" class="btn btn-outline-secondary sample-btn" data-sample="checkout">
+                    Sample: Coupon Checkout
+                </button>
+            </div>
+        </div>
+        <div class="card-body">
+            <form id="generatorForm" novalidate>
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label for="featureName" class="form-label fw-semibold">Feature / Module Name *</label>
+                        <input type="text"
+                               id="featureName"
+                               name="featureName"
+                               class="form-control"
+                               placeholder="e.g., User Authentication & Account Lockout"
+                               required
+                               minlength="2"
+                               maxlength="120">
+                    </div>
+                    <div class="col-md-6">
+                        <label for="additionalContext" class="form-label fw-semibold">Additional Context (Optional)</label>
+                        <input type="text"
+                               id="additionalContext"
+                               name="additionalContext"
+                               class="form-control"
+                               placeholder="e.g., Web + Mobile REST API, OWASP Top 10 compliance, PCI-DSS"
+                               maxlength="2000">
+                    </div>
+                    <div class="col-12">
+                        <label for="requirements" class="form-label fw-semibold">Software Requirements / User Story *</label>
+                        <textarea id="requirements"
+                                  name="requirements"
+                                  class="form-control"
+                                  rows="6"
+                                  placeholder="As a registered user, I want to log in using my email and password so that I can access my dashboard..."
+                                  required
+                                  minlength="20"
+                                  maxlength="10000"></textarea>
+                        <div class="form-text">Minimum 20 characters. Include user stories, business rules, or acceptance criteria.</div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold d-block">Test Types to Generate *</label>
+                        <div class="d-flex flex-wrap gap-3">
+                            <div class="form-check" th:each="type : ${allTestTypes}">
+                                <input class="form-check-input test-type-checkbox"
+                                       type="checkbox"
+                                       th:id="'type-' + ${type.name()}"
+                                       th:value="${type.name()}"
+                                       checked>
+                                <label class="form-check-label"
+                                       th:for="'type-' + ${type.name()}"
+                                       th:text="${type.displayName}">Positive</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 d-flex align-items-center gap-3 flex-wrap">
+                    <button type="submit" id="generateBtn" class="btn btn-primary px-4">
+                        <span id="generateSpinner" class="spinner-border spinner-border-sm me-2 d-none" role="status"></span>
+                        <span id="generateBtnText">Generate Test Cases</span>
+                    </button>
+                    <button type="button" id="clearBtn" class="btn btn-outline-secondary">Clear</button>
+                    <span id="statusText" class="text-muted small"></span>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <!-- Error Alert -->
+    <div id="errorAlert" class="alert alert-danger d-none" role="alert">
+        <h2 class="h6 fw-bold mb-1" id="errorTitle">Error</h2>
+        <p class="mb-1" id="errorMessage"></p>
+        <ul id="errorDetails" class="mb-0 small"></ul>
+    </div>
+
+    <!-- Results Section -->
+    <section id="resultsSection" class="d-none">
+
+        <!-- Summary & Export Header -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body d-flex justify-content-between align-items-start flex-wrap gap-3">
+                <div>
+                    <span class="badge text-bg-primary mb-2" id="resultFeatureBadge">Feature</span>
+                    <h2 class="h5 fw-semibold mb-1">AI Requirement Analysis &amp; Generated Suite</h2>
+                    <p class="text-muted mb-0" id="requirementSummaryText"></p>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <button type="button" id="exportExcelBtn" class="btn btn-success px-4">
+                        <span id="exportSpinner" class="spinner-border spinner-border-sm me-2 d-none" role="status"></span>
+                        Export to Excel (.xlsx)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Validation Advisory Warnings -->
+        <div id="warningsBanner" class="alert alert-info d-none mb-4" role="alert">
+            <strong>QA Advisory Notes:</strong>
+            <ul id="warningsList" class="mb-0 mt-1 small"></ul>
+        </div>
+
+        <!-- Metrics Cards -->
+        <div class="row g-3 mb-4" id="metricsRow">
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="card metric-card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Total Test Cases</div>
+                        <div class="fs-3 fw-bold text-primary" id="metricTotal">0</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="card metric-card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Positive</div>
+                        <div class="fs-3 fw-bold text-success" id="metricPositive">0</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="card metric-card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Negative</div>
+                        <div class="fs-3 fw-bold text-danger" id="metricNegative">0</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="card metric-card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Boundary Value</div>
+                        <div class="fs-3 fw-bold text-warning" id="metricBoundary">0</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="card metric-card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Functional</div>
+                        <div class="fs-3 fw-bold text-info" id="metricFunctional">0</div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-6 col-md-4 col-xl-2">
+                <div class="card metric-card border-0 shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted small">Security</div>
+                        <div class="fs-3 fw-bold text-dark" id="metricSecurity">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Explicit Requirements vs Assumptions (Side by Side) -->
+        <div class="row g-4 mb-4">
+            <div class="col-lg-6">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-requirements text-white fw-semibold">
+                        Explicit Requirements (Stated in Input)
+                    </div>
+                    <div class="card-body">
+                        <ul id="explicitRequirementsList" class="list-group list-group-flush small"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-assumptions text-dark fw-semibold">
+                        Agent Assumptions (Inferred &mdash; Not Explicitly Stated)
+                    </div>
+                    <div class="card-body">
+                        <ul id="assumptionsList" class="list-group list-group-flush small"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Missing Acceptance Criteria -->
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h3 class="h6 fw-semibold mb-0">Missing Acceptance Criteria &amp; Clarifying Questions</h3>
+                <span class="badge text-bg-warning" id="missingAcCount">0 Gaps</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 small">
+                        <thead class="table-light">
+                        <tr>
+                            <th style="width: 12%;">Gap ID</th>
+                            <th style="width: 32%;">Missing Acceptance Criterion</th>
+                            <th style="width: 26%;">Risk Impact</th>
+                            <th style="width: 30%;">Clarifying Question (PO / BA)</th>
+                        </tr>
+                        </thead>
+                        <tbody id="missingAcTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Generated Test Cases Table -->
+        <div class="card shadow-sm border-0 mb-5">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h3 class="h6 fw-semibold mb-0">Generated Test Cases</h3>
+                <div class="d-flex gap-2 flex-wrap">
+                    <input type="search" id="searchFilter" class="form-control form-control-sm"
+                           placeholder="Search scenarios or data..." style="width: 220px;">
+                    <select id="typeFilter" class="form-select form-select-sm" style="width: 165px;">
+                        <option value="ALL">All Test Types</option>
+                        <option value="POSITIVE">Positive</option>
+                        <option value="NEGATIVE">Negative</option>
+                        <option value="BOUNDARY_VALUE">Boundary Value</option>
+                        <option value="FUNCTIONAL">Functional</option>
+                        <option value="SECURITY">Security</option>
+                    </select>
+                    <select id="priorityFilter" class="form-select form-select-sm" style="width: 145px;">
+                        <option value="ALL">All Priorities</option>
+                        <option value="HIGH">High</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="LOW">Low</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-bordered table-hover align-top mb-0 test-cases-table">
+                        <thead class="table-dark">
+                        <tr>
+                            <th style="min-width: 95px;">Test Case ID</th>
+                            <th style="min-width: 200px;">Test Scenario</th>
+                            <th style="min-width: 170px;">Preconditions</th>
+                            <th style="min-width: 250px;">Test Steps</th>
+                            <th style="min-width: 180px;">Test Data</th>
+                            <th style="min-width: 220px;">Expected Result</th>
+                            <th style="min-width: 95px;">Priority</th>
+                            <th style="min-width: 130px;">Test Type</th>
+                        </tr>
+                        </thead>
+                        <tbody id="testCasesTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </section>
+
+</main>
+
+<script th:src="@{/js/app.js}"></script>
+</body>
+</html>
